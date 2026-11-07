@@ -25,7 +25,6 @@ import { existsSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { canonicalSha256 } from "../sha.js";
-import { reprojectUpstream, type JsonObject } from "../settings-merge.js";
 import {
   buildLockfile,
   type LockfileEntry,
@@ -33,7 +32,7 @@ import {
   readLockfile,
   writeLockfile,
 } from "../lockfile.js";
-import { type Manifest } from "../manifest-schema.js";
+import type { Manifest } from "../manifest-schema.js";
 import { loadManifest } from "../manifest.js";
 
 // ─── Options ──────────────────────────────────────────────────────────────────
@@ -105,7 +104,6 @@ export async function runRemove(options: RemoveOptions): Promise<RemoveResult> {
   // ── Find matching entries ──────────────────────────────────────────────────
   const idSet = new Set(options.ids);
   const toRemove = lockfile.entries.filter((e) => idSet.has(e.id));
-  const toRemoveKeys = new Set(toRemove.map((e) => `${e.id}:${e.target}`));
 
   if (toRemove.length === 0) {
     const quoted = options.ids.map((id) => `"${id}"`).join(", ");
@@ -114,46 +112,38 @@ export async function runRemove(options: RemoveOptions): Promise<RemoveResult> {
 
   // ── Orphan detection (optional — requires manifest) ───────────────────────
   if (options.manifestPath && !options.force) {
-    let manifest: Manifest;
-    try {
-      manifest = await loadManifest(resolve(options.manifestPath));
-    } catch {
-      manifest = { components: [] } as unknown as Manifest;
-    }
+    const manifest: Manifest = await loadManifest(resolve(options.manifestPath));
 
     const installedIds = new Set(lockfile.entries.map((e) => e.id));
-    const orphans: string[] = [];
+    const requestedIds = [...idSet];
+    const dependents = new Set<string>();
+    const queue = [...idSet];
 
-    for (const component of manifest.components) {
-      if (toRemoveKeys.has(`${component.id}:${component.id}`)) continue; // being removed
-      if (!installedIds.has(component.id)) continue; // not installed
-      // Check if this installed component depends on any being removed
-      for (const dep of component.dependsOn ?? []) {
-        if (idSet.has(dep)) {
-          orphans.push(component.id);
-          break;
+    for (let i = 0; i < queue.length; i++) {
+      const removedId = queue[i]!;
+      for (const component of manifest.components) {
+        if (!installedIds.has(component.id) || idSet.has(component.id)) continue;
+        if ((component.dependsOn ?? []).includes(removedId)) {
+          dependents.add(component.id);
+          idSet.add(component.id);
+          queue.push(component.id);
         }
       }
     }
 
-    if (orphans.length > 0) {
+    if (dependents.size > 0) {
       if (!options.cascade) {
         throw new Error(
-          `Cannot remove: the following installed components depend on ${[...idSet].join(", ")}: ` +
-            `${orphans.join(", ")}. ` +
+          `Cannot remove: the following installed components depend on ${requestedIds.join(", ")}: ` +
+            `${[...dependents].join(", ")}. ` +
             `Pass --cascade to remove them too, or --force to remove anyway.`,
         );
       }
-      // Cascade: also remove the orphaned dependents
-      for (const orphanId of orphans) {
-        idSet.add(orphanId);
-        for (const entry of lockfile.entries) {
-          if (entry.id === orphanId) {
-            toRemove.push(entry);
-            toRemoveKeys.add(`${entry.id}:${entry.target}`);
-          }
-        }
-      }
+      toRemove.splice(
+        0,
+        toRemove.length,
+        ...lockfile.entries.filter((entry) => idSet.has(entry.id)),
+      );
     }
   }
 

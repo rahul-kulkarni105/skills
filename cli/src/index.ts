@@ -74,7 +74,7 @@ program
   )
   .option(
     "--no-verify",
-    "Skip cosign signature verification (warn-only; refused with --yes)",
+    "Explicitly skip cosign signature verification (refused with --yes)",
   )
   .option(
     "--install-root <path>",
@@ -229,6 +229,7 @@ program
     "Required when --registry is not the default",
     false,
   )
+  .option("--no-verify", "Explicitly skip cosign signature verification")
   .option(
     "--install-root <path>",
     "Directory where files were installed (default: current directory)",
@@ -239,6 +240,7 @@ program
     ref?: string;
     registry?: string;
     registryTrust: boolean;
+    verify: boolean;
     installRoot?: string;
     json: boolean;
   }) => {
@@ -262,6 +264,7 @@ program
         ...(opts.ref ? { ref: opts.ref } : {}),
         ...(opts.registry ? { registry: opts.registry } : {}),
         registryTrust: opts.registryTrust,
+        noVerify: !opts.verify,
       });
       const completedProps = {
         ...telemetryProps,
@@ -302,7 +305,7 @@ program
     "Required when --registry is not the default",
     false,
   )
-  .option("--no-verify", "Skip cosign signature verification")
+  .option("--no-verify", "Explicitly skip cosign signature verification (refused with --yes)")
   .option(
     "--install-root <path>",
     "Directory to install files into (default: current directory)",

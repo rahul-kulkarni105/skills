@@ -1,7 +1,7 @@
 ---
 name: contributing
 description: Workflow for adding, changing, or pruning files in this repo.
-last_reviewed: 2026-05-09
+last_reviewed: 2026-11-07
 ---
 
 # Contributing
@@ -94,6 +94,18 @@ and [../instructions/pr-conventions.md](../instructions/pr-conventions.md).
 Walk the directory tree, confirm every README renders cleanly, no
 broken cross-links, and `tool-matrix.md` matches each tool's
 current docs.
+
+For CLI changes, install the checked-in pre-commit hook once:
+
+```sh
+cd cli
+npm run hooks:install
+```
+
+The hook runs lint, typechecking, staged-file Prettier verification, and the
+full test suite. Existing files that predate the Prettier baseline are skipped
+until they are formatted once; new and already-formatted files cannot regress.
+Run the same checks manually with `npm run precommit` from `cli/`.
 
 ## Release Checklist
 

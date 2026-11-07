@@ -17,11 +17,9 @@
  * `tar` package for extraction.
  */
 
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pipeline } from "node:stream/promises";
-import { Readable } from "node:stream";
 import * as tar from "tar";
 import { canonicalSha256 } from "./sha.js";
 import { loadManifest } from "./manifest.js";
@@ -30,7 +28,6 @@ import { readFile } from "node:fs/promises";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const GITHUB_API_BASE = "https://api.github.com";
 const RETRY_DELAYS_MS = [1_000, 2_000, 4_000];
 
 /** Default GitHub repo hosting the manifest + tarballs. */
@@ -56,8 +53,8 @@ export interface FetchOptions {
    */
   registryTrust?: boolean;
   /**
-   * When true skip cosign signature verification (warn-only already set
-   * by the caller). Recorded as `verifiedAt: null` in the lockfile.
+   * When true, explicitly skip cosign signature verification. Recorded as
+   * `verifiedAt: null` in the lockfile.
    */
   noVerify?: boolean;
 }
@@ -101,6 +98,13 @@ export class IntegrityError extends Error {
   }
 }
 
+export class SignatureVerificationError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "SignatureVerificationError";
+  }
+}
+
 // ─── Registry guard ───────────────────────────────────────────────────────────
 
 /**
@@ -140,7 +144,7 @@ export async function fetchRelease(options: FetchOptions): Promise<FetchResult> 
     // ── 2. Cosign verification ─────────────────────────────────────────────
     let verifiedAt: string | null = null;
     if (!options.noVerify) {
-      verifiedAt = await verifyCosignOrWarn(registry, options.ref);
+      verifiedAt = await verifyCosignSignature(registry, options.ref);
     } else {
       process.stderr.write(
         "ai-skills WARNING: --no-verify passed. Signature verification skipped. " +
@@ -311,28 +315,23 @@ async function verifyManifestIntegrity(
 }
 
 /**
- * Attempt cosign keyless verification. If `cosign` is not installed or
- * verification fails for a non-security reason, warn and return null.
- * If cosign IS present and verification fails with a definitive error,
- * re-throw.
+ * Run cosign keyless verification. Verification is fail-closed: callers that
+ * intentionally want an unverified release must pass `noVerify` before this
+ * function is reached.
  */
-async function verifyCosignOrWarn(
+export async function verifyCosignSignature(
   registry: string,
   ref: string,
-): Promise<string | null> {
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  const execFileAsync = promisify(execFile);
-
+  execute: CosignExecutor = executeCosign,
+): Promise<string> {
   // Check if cosign is available.
   try {
-    await execFileAsync("cosign", ["version"], { timeout: 5_000 });
-  } catch {
-    process.stderr.write(
-      "ai-skills WARNING: cosign not found. Install cosign for supply-chain verification. " +
-        "Continuing without signature check.\n",
+    await execute("cosign", ["version"], 5_000);
+  } catch (err) {
+    throw new SignatureVerificationError(
+      "cosign is required for supply-chain verification. Install cosign or explicitly pass --no-verify.",
+      { cause: err },
     );
-    return null;
   }
 
   // Run cosign verify.
@@ -340,7 +339,7 @@ async function verifyCosignOrWarn(
   const manifestUrl = rawGitHubUrl(registry, ref, "manifest.json");
 
   try {
-    await execFileAsync(
+    await execute(
       "cosign",
       [
         "verify-blob",
@@ -352,19 +351,35 @@ async function verifyCosignOrWarn(
         sigUrl,
         manifestUrl,
       ],
-      { timeout: 15_000 },
+      15_000,
     );
     const ts = new Date().toISOString();
     process.stdout.write(`Cosign verification passed at ${ts}\n`);
     return ts;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    process.stderr.write(
-      `ai-skills WARNING: cosign verification failed: ${msg}\n` +
-        "Continuing anyway (warn-only in v1).\n",
+    throw new SignatureVerificationError(
+      `cosign verification failed: ${msg}`,
+      { cause: err },
     );
-    return null;
   }
+}
+
+export type CosignExecutor = (
+  executable: string,
+  args: string[],
+  timeoutMs: number,
+) => Promise<void>;
+
+async function executeCosign(
+  executable: string,
+  args: string[],
+  timeoutMs: number,
+): Promise<void> {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const execFileAsync = promisify(execFile);
+  await execFileAsync(executable, args, { timeout: timeoutMs });
 }
 
 function isTransientNetworkError(err: unknown): boolean {

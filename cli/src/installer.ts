@@ -113,15 +113,16 @@ export function preflight(installRoot: string, files: ReadonlyArray<FileInstallS
  *        Parent dirs in the install root are created before each rename.
  *   5. `finally`: rm -rf staging dir (empty on success; contains leftovers on failure).
  *
- * The lockfile is NOT written here — that is the caller's responsibility,
- * and it must happen after this function returns successfully.
+ * When supplied, `commit` runs after promotion while backups are still
+ * available. If it fails, all promoted files are rolled back.
  *
- * Returns the `LockfileEntry[]` that the caller should persist.
+ * Returns the installed `LockfileEntry[]` after `commit` succeeds.
  * Throws on any error; the staging dir is always cleaned up.
  */
 export async function runInstall(
   installRoot: string,
   files: ReadonlyArray<FileInstallSpec>,
+  commit?: (entries: ReadonlyArray<LockfileEntry>) => Promise<void>,
 ): Promise<LockfileEntry[]> {
   preflight(installRoot, files);
 
@@ -134,6 +135,7 @@ export async function runInstall(
   // Entries are built in two passes (adopted then written) to preserve order.
   const entries: LockfileEntry[] = [];
   const toPromote: Array<{ staged: string; real: string }> = [];
+  const promoted: Array<{ real: string; backup?: string }> = [];
 
   try {
     // ── Phase 1: handle adopted files (no I/O, just sha recompute) ──────────
@@ -208,12 +210,44 @@ export async function runInstall(
     }
 
     // ── Phase 3: promote staged files to real locations ──────────────────────
-    for (const { staged, real } of toPromote) {
+    for (const [index, { staged, real }] of toPromote.entries()) {
       await mkdir(dirname(real), { recursive: true });
-      await rename(staged, real);
+      const backup = existsSync(real)
+        ? join(stagingDir, ".backups", String(index))
+        : undefined;
+
+      if (backup) {
+        await mkdir(dirname(backup), { recursive: true });
+        await rename(real, backup);
+        promoted.push({ real, backup });
+        await rename(staged, real);
+      } else {
+        await rename(staged, real);
+        promoted.push({ real });
+      }
     }
 
+    // Keep backups alive until the caller's durable metadata commit succeeds.
+    await commit?.(entries);
+
     return entries;
+  } catch (err) {
+    const rollbackErrors: unknown[] = [];
+    for (const { real, backup } of promoted.reverse()) {
+      try {
+        await rm(real, { force: true });
+        if (backup) await rename(backup, real);
+      } catch (rollbackErr) {
+        rollbackErrors.push(rollbackErr);
+      }
+    }
+    if (rollbackErrors.length > 0) {
+      throw new AggregateError(
+        [err, ...rollbackErrors],
+        "Installation failed and rollback was incomplete.",
+      );
+    }
+    throw err;
   } finally {
     // Always clean up staging dir — empty on success, populated on failure.
     await rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);

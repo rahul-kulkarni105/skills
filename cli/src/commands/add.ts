@@ -30,7 +30,7 @@ import {
 import { validateRef, RefValidationError } from "../ref-validator.js";
 import { loadManifest } from "../manifest.js";
 import { readLockfile } from "../lockfile.js";
-import { type Manifest } from "../manifest-schema.js";
+import type { Manifest } from "../manifest-schema.js";
 import { runInit, type InitOptions } from "./init.js";
 
 // ─── Options ──────────────────────────────────────────────────────────────────
@@ -48,7 +48,7 @@ export interface AddOptions {
   registry?: string;
   /** Required when registry is non-default. */
   registryTrust?: boolean;
-  /** Skip cosign verification. */
+  /** Explicitly skip cosign verification. Refused when `yes` is true. */
   noVerify?: boolean;
   /** Non-interactive: overwrite existing, accept defaults. */
   yes?: boolean;
@@ -67,20 +67,22 @@ export interface AddOptions {
 // ─── Command ──────────────────────────────────────────────────────────────────
 
 export async function runAdd(options: AddOptions): Promise<void> {
+  if (options.noVerify && options.yes) {
+    throw new Error(
+      "--no-verify cannot be combined with --yes. " +
+        "Non-interactive mode requires verified installs.",
+    );
+  }
+
   const installRoot = resolve(options.installRoot);
 
   // ── Load manifest ──────────────────────────────────────────────────────────
   let manifest: Manifest;
-  let repoRoot: string;
   let extractDir: string | null = null;
-  let ref: string | undefined;
-  let verifiedAt: string | null = null;
 
   try {
     if (options.manifestPath) {
-      const { dirname: pathDirname, resolve: pathResolve } = await import("node:path");
-      const resolvedPath = pathResolve(options.manifestPath);
-      repoRoot = pathDirname(resolvedPath);
+      const resolvedPath = resolve(options.manifestPath);
       manifest = await loadManifest(resolvedPath);
     } else if (options.ref) {
       let validatedRef;
@@ -92,12 +94,13 @@ export async function runAdd(options: AddOptions): Promise<void> {
       }
       const registry = options.registry ?? DEFAULT_REGISTRY;
       assertRegistryTrust(registry, options.registryTrust ?? false);
-      const result = await fetchRelease({ registry, ref: validatedRef.ref });
+      const result = await fetchRelease({
+        registry,
+        ref: validatedRef.ref,
+        ...(options.noVerify !== undefined ? { noVerify: options.noVerify } : {}),
+      });
       extractDir = result.extractDir;
       manifest = result.manifest;
-      repoRoot = extractDir;
-      verifiedAt = result.verifiedAt;
-      ref = validatedRef.ref;
     } else {
       throw new Error(
         "No manifest path and no --ref provided. " +

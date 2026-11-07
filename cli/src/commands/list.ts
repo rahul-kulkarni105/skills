@@ -38,6 +38,8 @@ export interface ListOptions {
   registry?: string;
   /** Required when registry is non-default. */
   registryTrust?: boolean;
+  /** Explicitly skip cosign verification for a remote manifest. */
+  noVerify?: boolean;
   /** Emit JSON output instead of human-readable text. */
   json?: boolean;
 }
@@ -114,7 +116,11 @@ export async function runList(options: ListOptions): Promise<ListResult> {
     const registry = options.registry ?? DEFAULT_REGISTRY;
     assertRegistryTrust(registry, options.registryTrust ?? false);
     try {
-      const result = await fetchRelease({ registry, ref: validatedRef.ref });
+      const result = await fetchRelease({
+        registry,
+        ref: validatedRef.ref,
+        ...(options.noVerify !== undefined ? { noVerify: options.noVerify } : {}),
+      });
       extractDir = result.extractDir;
       manifest = result.manifest;
     } finally {

@@ -132,7 +132,7 @@ async function checkCosign(): Promise<CheckResult> {
       status: "warn",
       message:
         "cosign not found. Install from https://docs.sigstore.dev/cosign/system_config/installation/ " +
-        "for supply-chain verification. Continuing without it.",
+        "for verified remote operations, or explicitly pass --no-verify.",
     };
   }
 }

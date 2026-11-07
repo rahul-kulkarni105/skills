@@ -68,7 +68,7 @@ export interface InitOptions {
    */
   registryTrust?: boolean;
   /**
-   * Skip cosign signature verification (warn-only, recorded as
+   * Explicitly skip cosign signature verification (recorded as
    * `verifiedAt: null` in the lockfile). Refused when `yes` is true.
    */
   noVerify?: boolean;
@@ -276,13 +276,7 @@ export async function runInit(options: InitOptions): Promise<void> {
 
     // ── 4. Build FileInstallSpec list ────────────────────────────────────────
     // Read existing lockfile so we can detect shim re-render triggers.
-    let existingLockfile: Lockfile | null = null;
-    try {
-      existingLockfile = readLockfile(installRoot);
-    } catch {
-      // Corrupt lockfile: ignore for purposes of re-render detection.
-      // The init command will write a fresh lockfile at the end.
-    }
+    const existingLockfile: Lockfile | null = readLockfile(installRoot);
 
     // Index existing lockfile entries for fast lookup.
     const lockedByKey = new Map<string, LockfileEntry>();
@@ -460,23 +454,24 @@ export async function runInit(options: InitOptions): Promise<void> {
     }
 
     // ── 5. Stage → promote ───────────────────────────────────────────────────
-    const newEntries = await runInstall(installRoot, specs);
+    let entries: LockfileEntry[] = [];
+    await runInstall(installRoot, specs, async (newEntries) => {
+      entries = [...newEntries];
+      if (options.preserveExistingEntries && existingLockfile) {
+        const newKeys = new Set(newEntries.map((e) => `${e.id}:${e.target}`));
+        const preserved = existingLockfile.entries.filter(
+          (e) => !newKeys.has(`${e.id}:${e.target}`),
+        );
+        entries = [...preserved, ...newEntries];
+      }
 
-    // ── 5a. Merge with preserved entries (used by `add`) ─────────────────────
-    let entries: LockfileEntry[] = newEntries;
-    if (options.preserveExistingEntries && existingLockfile) {
-      const newKeys = new Set(newEntries.map((e) => `${e.id}:${e.target}`));
-      const preserved = existingLockfile.entries.filter((e) => !newKeys.has(`${e.id}:${e.target}`));
-      entries = [...preserved, ...newEntries];
-    }
-
-    // ── 6. Write lockfile (last, atomically) ─────────────────────────────────
-    const lockfile = buildLockfile(entries, manifest.manifestVersion, manifest.release.tag);
-    // Attach verification timestamp if present.
-    if (verifiedAt !== null) {
-      (lockfile as Lockfile & { verifiedAt?: string }).verifiedAt = verifiedAt;
-    }
-    await writeLockfile(installRoot, lockfile);
+      // Write durable metadata while installer backups are still available.
+      const lockfile = buildLockfile(entries, manifest.manifestVersion, manifest.release.tag);
+      if (verifiedAt !== null) {
+        (lockfile as Lockfile & { verifiedAt?: string }).verifiedAt = verifiedAt;
+      }
+      await writeLockfile(installRoot, lockfile);
+    });
 
     const writtenCount = entries.filter((e) => !e.adopted).length;
     const adoptedCount = entries.filter((e) => e.adopted).length;
