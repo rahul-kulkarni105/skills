@@ -1,12 +1,12 @@
 # Repo Modernization Plan
 Goal: Refresh project and tool guidance, add CI, and make installer usage and release verification clear and testable.
-Status: 3/4 sessions done | Updated: 2026-12-08
+Status: 3/4 sessions done | Updated: 2026-12-09
 
 ## Context
 - CLI: Node/TypeScript/Vitest; scripts and dependencies are in `cli/package.json`; root `manifest.json` tracks installed content hashes.
 - `.github/SECURITY.md` and `docs/working-with-ai.md` incorrectly describe a documentation-only repository; `docs/architecture.md` says there is no CI.
 - `docs/tool-matrix.md` and tool guides are dated 2026-05; verify external claims against current primary vendor documentation and distinguish documentation from actual VS Code tests.
-- The previous `cli/src/fetch.ts` verifier used a `manifest.sig` asset; the prepared implementation uses a Sigstore bundle. Release `v0.1.2` has no assets. Cosign 3.1.4 is installed.
+- The previous `cli/src/fetch.ts` verifier used a `manifest.sig` asset; the prepared implementation uses a Sigstore bundle. Release `v0.1.2` has no assets. Cosign 3.1.6 is installed.
 - npm's latest published version is `0.1.2`; its actual package warns and continues when cosign is missing or verification fails, unlike current source.
 - The owner approved GitHub Actions keyless signing and tests through `init`, `verify`, `add` and `list`; publication and push still require separate approval. No company configuration changes or bypassing signature checks. Do not claim a real signed release passed without evidence.
 - Owner request traceability: stale security/project docs → S1; CI → S2; current tool guidance → S3; signed-install documentation and test → S1/S4; lifecycle CLI guidance → S1.
@@ -82,32 +82,39 @@ Handoff:
 Status: TODO
 Depends: S1, S2
 Touches: `cli/src/fetch.ts`, `cli/src/ref-validator.ts`, `cli/src/commands/init.ts`, `cli/src/commands/add.ts`, `cli/src/commands/list.ts`, `cli/src/version.ts`, `cli/package.json`, `cli/package-lock.json`, `cli/test/`, `.github/workflows/`, `docs/contributing.md`, `cli/README.md`, `README.md`
-Goal: Prepare identity-bound signing and verification, and test the installer without publishing.
+Goal: Prepare identity-bound signing and verification and test the installer before npm publication.
 Changes:
-- Prepare a pinned, least-privilege GitHub Actions workflow to sign the committed manifest as a Sigstore bundle using GitHub OIDC; do not upload release assets or publish.
+- Prepare a pinned, least-privilege GitHub Actions workflow to sign the committed manifest as a Sigstore bundle using GitHub OIDC. Publish release assets only with separate approval.
 - Verify the exact downloaded manifest bytes with cosign's bundle format, the GitHub issuer and exact `https://github.com/<registry>/.github/workflows/sign-release.yml@refs/tags/<ref>` identity. Custom registries require explicit trust and their own exact identity.
 - Resolve lightweight and annotated tags to their peeled commit once; fetch manifest and archive by that commit. For a SHA ref, require a same-named release tag resolving to that SHA and fetch the bundle from that release; otherwise fail explicitly.
 - Validate the entire release ref strictly; test success and failures at the approved `init`/`verify`/`add`/`list` CLI seams, including tampering, identity mismatch, missing cosign and no writes on failure. Distinguish real cryptographic checks from mocked fixtures.
 - Pass explicit custom-registry trust through remote `add` and `list`; verify that missing trust and wrong signer identity still fail.
-- Record the requested remote ref in the lockfile, not the manifest's informational `dev` value. Prepare patch version `0.1.3` consistently without tagging or publishing.
-- Document build, signing, release-asset and smoke-test steps, and the published npm version's actual behavior.
+- Record the requested remote ref in the lockfile, not the manifest's informational `dev` value. Prepare patch version `0.1.4` consistently; leave `v0.1.3` unchanged.
+- Correct stale claims in `README.md` and `cli/README.md` using the verified `v0.1.3` prerelease smoke-test evidence; preserve the npm `0.1.2` warning without implying `0.1.4` is already published or verified. Make packaged CLI examples usable outside a checkout.
+- Document build, signing, release-asset and smoke-test steps, and the historical npm `0.1.2` behavior.
 Steps:
 1. Verify supported Sigstore bundle and GitHub workflow identity behavior, tag resolution and current CLI contracts; get peer plan approval before code changes.
 2. Use red-green tests at the approved CLI seam while implementing fail-closed verification and ref handling.
-3. Prepare the signing workflow and documentation. Do not push, publish or alter repository protection settings.
-4. Exercise a real signed release only after a signed artifact exists and publication is separately approved; otherwise leave the session open with evidence.
+3. Prepare consistent `0.1.4` version metadata and correct release documentation. Do not push, publish or alter repository protection settings without separate approval.
+4. After review and separately approved commit, obtain explicit branch-push and PR-publication approvals, merge through the protected default branch, and recheck the merged commit and tag absence.
+5. Push the `v0.1.4` tag only with explicit approval; stop if the tag already exists rather than moving it. Obtain separate approvals for signing dispatch and GitHub release publication before attaching its bundle.
+6. Run the authentic signed `v0.1.4` install and verification, then seek separate npm publication approval; otherwise leave the session open with evidence.
 Verify:
 - `cd cli && npm test` and the configured lint, typecheck, build and format checks → PASS.
 - CLI package metadata, lockfile root and `CLI_VERSION` agree; `npm pack --dry-run` includes the CLI executable and built source.
+- Install the built tarball into an empty test project and exercise its executable and signed install; packaged README commands must work outside a source checkout.
+- README claims distinguish the successful `v0.1.3` prerelease test from the not-yet-tested `v0.1.4` release and the historical npm `0.1.2` behavior.
 - CLI installs verified components from an authentic signed artifact and rejects modified manifest, bundle, component, wrong identity and missing cosign before writing. State which cases use actual cryptography.
 - Reject malformed semver suffixes, mismatched SHA-named tags and unexpected signer identities.
 - A GitHub Actions run, GitHub OIDC identity or real published-release success are not claimed without evidence; local-key fixtures do not prove GitHub identity.
-Risks: Protected release tags and controlled workflow changes are external prerequisites; protection settings are unverified and must not be changed here. Tag moves, custom registries, annotated tags, commit refs and action dependencies must not weaken authentication. Publishing requires explicit approval.
+Risks: Tag rules permit administrator bypass; the default-branch ruleset requires pull requests but zero approvals, so it does not ensure independent review. Do not change repository settings here. Tag moves, custom registries, annotated tags, commit refs and action dependencies must not weaken authentication. Publishing requires explicit approval.
 Handoff:
-- Cosign 3.1.4 installed; release `v0.1.2` has no assets; no real signed-release installation has run.
+- Release `v0.1.2` has no assets; npm `0.1.2` remains published. `v0.1.3` is a public GitHub prerelease.
 - The previous `cosign verify-blob --signature` invocation did not provide the required certificate or bundle. npm `0.1.2` warns and continues after signature failure; current source fails closed.
-- Trusted custom-registry `add` and `list` now pass their trust flag to the fetcher; 198 tests pass, using simulated cosign for signed-install cases. Final reviewer approved the fix; real OIDC remains untested.
+- Trusted custom-registry `add` and `list` pass their trust flag to the fetcher; 198 tests pass, using simulated cosign for signed-install cases. Final reviewer approved the fix.
+- GitHub Actions run 48408626908 signed and verified `v0.1.3`; its published bundle matches the workflow artifact. Cosign 3.1.6 verified a real `init`, and `verify` passed for 17 installed files.
+- The owner chose corrected `0.1.4` rather than publishing `0.1.3` with stale README claims; `v0.1.4` signing, installation and publication remain pending.
 
 ## Open Questions
-- Are release tags protected and workflow changes controlled? Verify separately before relying on identity; do not change repository settings here.
+- Tag restrictions and a pull-request rule are active, but administrators can bypass tag rules and `main` requires no independent approval.
 - Can actual tool loading be exercised in each supported VS Code extension in this environment? Default: cite vendor docs and report untested tools.

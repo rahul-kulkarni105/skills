@@ -7,12 +7,12 @@ Requires Node.js 18 or newer.
 
 ## Installation trust
 
-**The published npm package `0.1.2` warns and continues when cosign is
-missing or signature verification fails.** Do not rely on that version
-for verified remote installs. The behavior described below is for the
-current source checkout and has not yet been published.
+**npm package `0.1.2` warns and continues when cosign is missing or
+signature verification fails.** Do not rely on that version for
+verified remote installs. The behavior described below applies to the
+`0.1.4` source and to npm package `0.1.4` once published.
 
-In the current source, remote `--ref` operations resolve a release tag
+In version `0.1.4`, remote `--ref` operations resolve a release tag
 to a commit, then use [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
 to verify the exact downloaded `manifest.json` against that release's
 `manifest.sigstore.json` bundle. The expected GitHub Actions workflow,
@@ -33,13 +33,12 @@ signature verification; use it only when you trust the local checkout.
 
 ## Install
 
-For the current source, use a pinned tag or full commit SHA for a
-remote source. A verified remote install requires the matching signed
-release artifact described above; no successful signed-release test
-has yet been performed:
+After npm version `0.1.4` is published, use a pinned tag or full commit
+SHA for a remote source. A verified remote install requires the matching
+signed release artifact described above:
 
 ```sh
-node cli/bin/ai-skills.js init --ref <tag-or-commit> --install-root <project>
+npx --yes @rahulkulkarniskills/ai-skills@0.1.4 init --ref <tag-or-commit> --install-root <project>
 ```
 
 For local development against a trusted source checkout:
@@ -102,8 +101,9 @@ printf 'Test project: %s\n' "$tmpdir"
 
 The init must report successful cosign verification; `verify` must exit 0. Both commands operate on the temporary project, and `DO_NOT_TRACK=1`
 disables telemetry. GitHub release `v0.1.2` has no assets, so this test
-cannot pass against that release: it has no signing bundle asset. No
-signed-release smoke test was run for this documentation update.
+cannot pass against that release: it has no signing bundle asset. A
+source-checkout smoke test passed against the `v0.1.3` GitHub prerelease
+with cosign 3.1.6; this does not verify a future `v0.1.4` release.
 After inspecting the printed test directory, remove it when finished.
 
 ## Telemetry
