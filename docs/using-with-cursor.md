@@ -6,6 +6,9 @@ last_reviewed: 2026-05-09
 
 # Using with Cursor
 
+> Current Cursor documentation could not be verified during the
+> 2026-12-08 review. Treat the guidance below as potentially stale.
+
 Cursor reads `.cursor/rules/*.mdc` files. Each MDC file has
 frontmatter (`description`, `globs`, `alwaysApply`) and a markdown
 body.

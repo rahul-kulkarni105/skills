@@ -31,25 +31,11 @@ relevant.
 If `AGENTS.md` starts repeating itself, split rules into the matching
 `instructions/<topic>.md` and reference instead of inline.
 
-## `~/.codex/config.toml` highlights
+## Configuration
 
-Personal config (not in this repo). Useful entries:
-
-```toml
-[model]
-default = "gpt-5"
-
-[approval]
-mode = "auto-edit"      # or "manual" for stricter gating
-
-[shell]
-allow = ["git", "ls", "rg", "node", "pnpm", "vitest"]
-deny  = ["rm -rf /", "git push --force"]
-```
-
-Project-specific shell allow/deny lives in
-[`.claude/settings.json`](../../.claude/settings.json) for Claude;
-Codex equivalents are global in `~/.codex/config.toml`.
+Codex reads personal and trusted project configuration. Consult the
+[official configuration guide](https://developers.openai.com/codex/config-basic)
+for current approval policies and sandbox settings.
 
 ## Tool use
 
@@ -69,12 +55,6 @@ Codex equivalents are global in `~/.codex/config.toml`.
   `manifest.json` together.
 - Run focused CLI tests from the repo root with
   `npm --prefix cli test -- --run <test-file>`.
-
-## Approval mode
-
-- `manual` for unfamiliar repos.
-- `auto-edit` for trusted repos where edits are reversible by git.
-- `full-auto` only with a very narrow allow-list and clear acceptance.
 
 ## Memory
 

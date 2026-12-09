@@ -1,7 +1,7 @@
 ---
 name: architecture
 description: Why this layout exists and how files compose at runtime across tools.
-last_reviewed: 2026-05-09
+last_reviewed: 2026-12-08
 ---
 
 # Architecture
@@ -13,9 +13,9 @@ skills, and settings into consumer projects from [../manifest.json](../manifest.
 
 ## The single source of truth
 
-[AGENTS.md](../AGENTS.md) is the de-facto entry point. It is the only
-file every modern agent (Codex, Cursor, Gemini CLI agent mode,
-Windsurf, Copilot agent mode) reads natively.
+[AGENTS.md](../AGENTS.md) is this repo's shared instruction entry
+point. Native discovery varies by tool and configuration; see
+[tool-matrix.md](tool-matrix.md).
 
 Everything that should apply to **all tools** is composed into
 AGENTS.md by reference:
@@ -32,9 +32,8 @@ AGENTS.md by reference:
 ## Tool-native shims
 
 Tools that don't read AGENTS.md natively get a thin shim file at the
-path they expect. Each shim either imports AGENTS.md (where the tool
-supports `@import` syntax) or mirrors AGENTS.md's core (where it
-doesn't).
+path they expect. Some files import AGENTS.md; others reference it or mirror selected
+rules. A reference alone does not guarantee inclusion.
 
 | Tool | Native path | Strategy |
 |---|---|---|
@@ -55,20 +54,20 @@ Universal token & context discipline lives in
 Tactics that genuinely differ between tools live in their own files
 under [instructions/context/](../instructions/context/), one per tool:
 `claude.md`, `codex.md`, `gemini.md`, `copilot.md`, `cursor.md`,
-`windsurf.md`. Each tool's native entry file references its matching
-context file, so the tool loads it on every prompt.
+`windsurf.md`. Some entry files reference a context file; whether the
+referenced content loads depends on the tool and configuration.
 
 ## Composition order at runtime
 
 When an agent boots inside a project that has imported this repo:
 
-1. Tool loads its native entry (`AGENTS.md`, `CLAUDE.md`, etc.).
-2. Entry file pulls in the universal instruction set.
-3. Entry file pulls in the per-tool context file.
-4. Skills (Claude Code) become discoverable by their `description`
-   frontmatter; bodies load on activation.
-5. Project-level config in the **consumer** repo overrides anything
-   here. (See *Project wins*, below.)
+1. The tool discovers supported native instruction files.
+2. Explicit imports may include other files; plain references may
+   require an agent to read them.
+3. Supported skill locations expose skill metadata; bodies load on
+   activation. See [tool-matrix.md](tool-matrix.md) for locations.
+4. Project-level config in the **consumer** repo takes precedence
+   under this repo's policy. (See *Project wins*, below.)
 
 ## Canonical-file rule
 
@@ -76,8 +75,7 @@ Same content lives in **exactly one** canonical file. Other files
 reference it. The one accepted exception is the manual mirror between
 [AGENTS.md](../AGENTS.md) and
 [.github/copilot-instructions.md](../.github/copilot-instructions.md)
-— Copilot has no `@import` support, so we duplicate the core rules
-and document the sync requirement in
+— we duplicate the core rules for compatibility and document the sync requirement in
 [contributing.md](contributing.md).
 
 ## Project wins
@@ -92,7 +90,7 @@ this repo can override any rule without forking.
 |---|---|---|
 | `instructions/` | **Always.** Unconditional rules. | Composed into AGENTS.md / CLAUDE.md. |
 | `prompts/` | **On user trigger.** Task templates. | Copy-pasted into the chat. |
-| `skills/` | **On match.** Claude discovers by `description`. | Loaded when the description matches the task. |
+| `skills/` | **On match.** Source skills can be installed into a tool's supported location. | Discovered and activated according to the host. |
 
 Decision rule: see
 [style-guide.md](style-guide.md#instructions-vs-prompts-vs-skills).
@@ -101,12 +99,20 @@ Decision rule: see
 
 Every content file carries `last_reviewed: YYYY-MM-DD` frontmatter.
 Files older than 6 months render with a "may be stale" banner — a
-documented convention the AI surfaces when it reads a file (no CI, no
-automation).
+documented convention the AI surfaces when it reads a file; CI does not
+automate this check.
+
+## Continuous integration
+
+The [CLI workflow](../.github/workflows/ci.yml) runs on pushes and pull
+requests. It installs the lockfile and checks lint, types, a fixed
+Prettier baseline, tests, and build on Node 18, 20, 22, 24, and 26.
+It has read-only repository permissions and does not publish. See
+[contributing.md](contributing.md#continuous-integration) for local
+commands and formatting coverage.
 
 ## What is deliberately NOT here
 
-- No CI workflows.
 - No symlinks (every file is a real file at its tool-native path).
 - No initial stack-file content beyond domain READMEs.
 

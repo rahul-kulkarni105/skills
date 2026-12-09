@@ -1,7 +1,7 @@
 ---
 name: CLAUDE.md
 description: Claude Code project memory — entry point that delegates to AGENTS.md and Claude-specific tactics.
-last_reviewed: 2026-05-08
+last_reviewed: 2026-12-08
 ---
 
 # CLAUDE.md
@@ -24,8 +24,9 @@ Project memory for **Claude Code** in this repository.
 
 ## Skills
 
-Claude Code auto-discovers skills under [skills/](skills/) by their
-`description` frontmatter. Seeded adversarial suite:
+The source skills under [skills/](skills/) can be installed into
+`.claude/skills/` or loaded through the plugin. Claude discovers their
+`description` frontmatter from those locations. Seeded suite:
 
 - [`grill-me`](skills/grill-me/SKILL.md) — challenge a plan/idea.
 - [`convince-me`](skills/convince-me/SKILL.md) — force the user to

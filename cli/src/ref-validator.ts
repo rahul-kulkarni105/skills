@@ -8,7 +8,7 @@
  */
 
 const COMMIT_SHA_RE = /^[0-9a-f]{40}$/;
-const SEMVER_TAG_RE = /^v\d+\.\d+\.\d+/;
+const SEMVER_TAG_RE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 export type RefKind = "commit" | "tag";
 

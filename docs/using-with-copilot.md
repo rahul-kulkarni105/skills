@@ -1,14 +1,16 @@
 ---
 name: using-with-copilot
 description: Wiring this repo into GitHub Copilot — instructions file, VS Code settings, verification.
-last_reviewed: 2026-05-09
+last_reviewed: 2026-12-08
 ---
 
 # Using with GitHub Copilot
 
-Copilot reads `.github/copilot-instructions.md` from the project
-root for Chat and agent mode. There is **no `@import` mechanism**, so
-the file mirrors AGENTS.md's core verbatim.
+The Copilot harness in VS Code supports both
+`.github/copilot-instructions.md` and `AGENTS.md` as project
+instructions. This repo mirrors core rules in the former; a Markdown
+reference alone does not guarantee that the linked file is included.
+See the [VS Code instruction reference](https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference).
 
 ## Entry file
 
@@ -17,8 +19,11 @@ mirrors AGENTS.md's core including the token & context discipline.
 The mirror is manual — when you change AGENTS.md, mirror the change
 here. Documented in [contributing.md](contributing.md).
 
-Keep this file **under ~600 words.** Copilot truncates large
-instruction files.
+Keep instructions concise, and verify inclusion in a new chat.
+
+The Copilot harness also discovers project skills in `.github/skills/`
+([VS Code skill reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference)).
+This repo's CLI does not currently install skills for the Copilot target.
 
 ## VS Code settings
 
@@ -32,8 +37,8 @@ instruction files.
   references [../instructions/commit-conventions.md](../instructions/commit-conventions.md).
 - `github.copilot.chat.pullRequestDescriptionGeneration.instructions[]`
   — references [../instructions/pr-conventions.md](../instructions/pr-conventions.md).
-- Content-exclusion patterns — keep `node_modules`, lockfiles, build
-  artifacts, `.env*` out of Copilot's context.
+- Search and watcher exclusions for generated files. These are editor
+  exclusions, not a guarantee that files are excluded from AI context.
 
 Inline-completion (ghost text) does **not** read the instructions
 file. The file applies to Chat and agent mode.
@@ -53,7 +58,8 @@ mode behavior, and the References panel.
 4. Ask Copilot to draft a commit message — confirm it follows
    Conventional Commits per
    [../instructions/commit-conventions.md](../instructions/commit-conventions.md).
-5. Confirm content-excluded files don't appear in References.
+5. In **Chat: Open Customizations**, inspect the selected harness's
+   instructions and skills. Discovery alone does not guarantee compliance.
 
 ## See also
 

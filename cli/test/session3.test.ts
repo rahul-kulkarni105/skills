@@ -16,10 +16,11 @@
  *   - Lockfile compatibility check detects future schema version.
  */
 
-import { mkdirSync, mkdtempSync, writeFileSync, chmodSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, chmodSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { validateRef, RefValidationError } from "../src/ref-validator.js";
@@ -49,6 +50,69 @@ afterEach(async () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe("scenario 9: ref validation", () => {
+  it("rejects a tag with a path suffix before resolving the registry", () => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        resolve("src/index.ts"),
+        "init",
+        "--ref",
+        "v1.2.3/not-a-tag",
+        "--registry",
+        "untrusted/example",
+        "--install-root",
+        tempDir,
+        "--yes",
+      ],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          AI_SKILLS_CONFIG_DIR: join(tempDir, "config"),
+          DO_NOT_TRACK: "1",
+        },
+      },
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Invalid ref");
+  });
+
+  describe("signed remote installation", () => {
+    it("reports a missing signature bundle without writing project files", async () => {
+      const manifest = readFileSync(resolve("..", "manifest.json"), "utf8");
+      const commit = "a".repeat(40);
+      vi.stubEnv("PATH", tempDir);
+      vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.includes("/git/ref/tags/")) {
+          return Response.json({ object: { type: "commit", sha: commit } });
+        }
+        if (url.startsWith("https://raw.githubusercontent.com/")) {
+          return new Response(manifest);
+        }
+        return new Response("Not found", { status: 404 });
+      }));
+
+      try {
+        await expect(runInit({
+          ref: "v1.2.3",
+          installRoot: tempDir,
+          yes: true,
+          targets: ["claude"],
+          telemetryConfigPath: join(tempDir, "config.json"),
+          telemetryEnv: { DO_NOT_TRACK: "1" },
+        })).rejects.toThrow(/HTTP 404.*manifest\.sigstore\.json/);
+        expect(readdirSync(tempDir)).toEqual([]);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
+    });
+  });
+
   it("accepts a full 40-char lowercase hex commit sha", () => {
     const sha = "a".repeat(40);
     expect(() => validateRef(sha)).not.toThrow();
@@ -114,6 +178,27 @@ describe("scenario 9: ref validation", () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe("scenario 15: registry trust guard", () => {
+  it("rejects a traversal registry before making network requests", async () => {
+    const fetch = vi.fn(() => {
+      throw new Error("unexpected network request");
+    });
+    vi.stubGlobal("fetch", fetch);
+    try {
+      await expect(runInit({
+        ref: "v1.0.0",
+        registry: "trusted/..",
+        registryTrust: true,
+        installRoot: tempDir,
+        yes: true,
+        telemetryConfigPath: join(tempDir, "config.json"),
+        telemetryEnv: { DO_NOT_TRACK: "1" },
+      })).rejects.toThrow(/Invalid registry/);
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("allows default registry without --registry-trust", () => {
     expect(() => assertRegistryTrust(DEFAULT_REGISTRY, false)).not.toThrow();
   });

@@ -466,7 +466,8 @@ export async function runInit(options: InitOptions): Promise<void> {
       }
 
       // Write durable metadata while installer backups are still available.
-      const lockfile = buildLockfile(entries, manifest.manifestVersion, manifest.release.tag);
+      const sourceRef = options.manifestPath ? manifest.release.tag : options.ref ?? manifest.release.tag;
+      const lockfile = buildLockfile(entries, manifest.manifestVersion, sourceRef);
       if (verifiedAt !== null) {
         (lockfile as Lockfile & { verifiedAt?: string }).verifiedAt = verifiedAt;
       }

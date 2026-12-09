@@ -1,7 +1,7 @@
 ---
 name: using-with-gemini-cli
 description: Wiring this repo into Gemini CLI — GEMINI.md imports, /memory, verification.
-last_reviewed: 2026-05-09
+last_reviewed: 2026-12-08
 ---
 
 # Using with Gemini CLI
@@ -24,11 +24,12 @@ nothing duplicates.
 | Command | What it does |
 |---|---|
 | `/memory show` | Print what the model has loaded. |
-| `/memory refresh` | Re-read the GEMINI.md graph. |
-| `/memory add <text>` | Append a fact to the active session. |
 
-`add` is for ephemeral session facts. Anything durable goes into a
-file under [../instructions/](../instructions/), not `/memory add`.
+To reload after edits, check `/help` for your installed version: the
+[commands reference](https://geminicli.com/docs/reference/commands/)
+says `/memory refresh`, while the
+[context guide](https://geminicli.com/docs/cli/gemini-md/) says
+`/memory reload`.
 
 ## Token caching
 
@@ -39,8 +40,7 @@ file selections) shouldn't be pulled in via `@import`.
 ## Per-tool tactics
 
 [../instructions/context/gemini.md](../instructions/context/gemini.md)
-covers `@import` discipline, MCP server gating, and
-`/memory show|refresh|add`.
+covers `@import` discipline, MCP server gating, and memory inspection.
 
 ## Verification
 

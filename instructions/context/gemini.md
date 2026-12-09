@@ -1,7 +1,7 @@
 ---
 name: context-gemini
 description: Gemini CLI-specific context tactics. Token caching, /memory, @import discipline.
-last_reviewed: 2026-05-09
+last_reviewed: 2026-12-08
 ---
 
 # Gemini CLI — context tactics
@@ -32,8 +32,12 @@ apply first. The points below are Gemini-specific.
 | Command | Effect |
 |---|---|
 | `/memory show` | Print the loaded memory chain (great for debugging) |
-| `/memory refresh` | Re-read all `GEMINI.md` files |
-| `/memory add <text>` | Append a fact to user-scoped memory |
+
+For reloading, check `/help` in the installed version: Gemini's
+[commands reference](https://geminicli.com/docs/reference/commands/) says
+`/memory refresh`, while its
+[context guide](https://geminicli.com/docs/cli/gemini-md/) says
+`/memory reload`.
 
 Use `/memory show` to confirm `AGENTS.md` and the per-tool context
 file actually loaded. If they don't appear, the import path is wrong.

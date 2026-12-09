@@ -73,7 +73,7 @@ describe("fail-closed signature verification", () => {
 
   it("rejects when cosign is unavailable", async () => {
     await expect(
-      verifyCosignSignature("owner/repo", "v1.0.0", async () => {
+      verifyCosignSignature("owner/repo", "v1.0.0", "manifest.json", "bundle.json", async () => {
         throw new Error("ENOENT");
       }),
     ).rejects.toThrow(SignatureVerificationError);
@@ -82,7 +82,7 @@ describe("fail-closed signature verification", () => {
   it("rejects a failed signature check", async () => {
     let calls = 0;
     await expect(
-      verifyCosignSignature("owner/repo", "v1.0.0", async () => {
+      verifyCosignSignature("owner/repo", "v1.0.0", "manifest.json", "bundle.json", async () => {
         calls++;
         if (calls === 2) throw new Error("invalid signature");
       }),
@@ -91,7 +91,7 @@ describe("fail-closed signature verification", () => {
 
   it("returns a verification timestamp after both cosign calls succeed", async () => {
     let calls = 0;
-    const verifiedAt = await verifyCosignSignature("owner/repo", "v1.0.0", async () => {
+    const verifiedAt = await verifyCosignSignature("owner/repo", "v1.0.0", "manifest.json", "bundle.json", async () => {
       calls++;
     });
     expect(calls).toBe(2);

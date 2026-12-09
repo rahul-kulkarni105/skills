@@ -1,7 +1,7 @@
 ---
 name: AI Skills & Conventions
-description: Tool-agnostic, code-free knowledge base of skills, prompts, and instructions for AI coding assistants.
-last_reviewed: 2026-05-10
+description: Reusable skills, prompts, and instructions for AI coding assistants, with a multi-tool installer.
+last_reviewed: 2026-12-08
 ---
 
 # AI Skills & Conventions
@@ -41,9 +41,15 @@ setup:
 - Lockfile verification so installed files can be checked later.
 - Bootstrap/submodule-friendly project setup.
 
-```sh
-npx @rahulkulkarniskills/ai-skills init --ref <tag-or-commit>
-```
+The CLI requires Node.js 18 or newer. **The published npm version
+`0.1.2` can continue after a missing or failed signature check.** Do
+not rely on it for verified remote installs. The current source fails
+closed by default, but requires `cosign` and a matching signed
+`manifest.sigstore.json` release artifact. GitHub release `v0.1.2`
+has no assets. No verified remote install has been demonstrated.
+
+For command behavior and file-safety details, see
+[cli/README.md](cli/README.md).
 
 For local development against this checkout:
 
@@ -58,6 +64,8 @@ Verify installed files:
 ```sh
 npx @rahulkulkarniskills/ai-skills verify
 ```
+
+The local manifest trusts the checkout rather than a signed release.
 
 For debugging:
 

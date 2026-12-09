@@ -1,13 +1,15 @@
 ---
 name: using-with-claude-code
 description: Wiring this repo into Claude Code — entry file, skills, settings, verification.
-last_reviewed: 2026-05-09
+last_reviewed: 2026-12-08
 ---
 
 # Using with Claude Code
 
-Claude Code reads `CLAUDE.md` from the project root and discovers
-skills under `skills/` by their frontmatter `description`.
+Claude Code reads project `CLAUDE.md` files and discovers project
+skills under `.claude/skills/` or through enabled plugins. The repo's
+[skills/](../skills/) is the source directory, not the native project
+skill location. See [Claude's skill documentation](https://code.claude.com/docs/en/skills).
 
 ## Entry file
 
@@ -23,7 +25,7 @@ project file.
 ## Skills
 
 The five seeded adversarial skills live under [../skills/](../skills/).
-Run `/skills` in Claude Code to confirm they are discoverable. The
+After installation, check that they appear in Claude Code. The
 template at [../skills/_template/SKILL.md](../skills/_template/SKILL.md)
 is the starting point for a new skill — copy it, edit the
 frontmatter, fill in the body. Keep skill bodies under ~500 lines.
@@ -64,8 +66,8 @@ times, write a slash command for it.
 1. Open the repo in Claude Code.
 2. Ask any project question — confirm `CLAUDE.md` appears in the
    loaded context.
-3. Run `/skills` — confirm the template + 5 adversarial skills are
-   listed.
+3. Confirm the five installed adversarial skills are listed; the
+   template is not an installed skill.
 4. Pitch a deliberately-flawed plan — confirm the AI grills it
    before agreeing (adversarial default).
 5. Ask a question that needs clarification — confirm the AI uses

@@ -1,19 +1,19 @@
 ---
 name: using-with-codex
 description: Wiring this repo into OpenAI Codex CLI — AGENTS.md hierarchy, config, verification.
-last_reviewed: 2026-05-09
+last_reviewed: 2026-12-08
 ---
 
 # Using with OpenAI Codex CLI
 
-Codex reads `AGENTS.md` natively at three levels: global
-(`~/.codex/AGENTS.md`), repo root, and any sub-tree. The nearest
-file up the tree wins.
+Codex builds an instruction chain from global guidance and files from
+the repository root to the current working directory. More specific
+instructions come later. See the [Codex instruction guide](https://developers.openai.com/codex/guides/agents-md).
 
 ## Entry file
 
-[../AGENTS.md](../AGENTS.md) is the entry point. Codex reads it on
-every prompt. Token & context discipline is composed in.
+[../AGENTS.md](../AGENTS.md) is the repo entry point. Referenced
+files are not a guarantee of automatic inclusion.
 
 When installed through `ai-skills`, the Codex target also receives the
 top-level files under `instructions/` that AGENTS.md references, plus
@@ -28,15 +28,21 @@ top-level files under `instructions/` that AGENTS.md references, plus
 | Subtree | `<repo>/<subtree>/AGENTS.md` | Per-package overrides in monorepos |
 
 Project wins over global. The subtree, if present, wins over the
-repo root for files inside it.
+repo root when they conflict. The documented search runs to the
+session's current working directory.
+
+Codex also supports project skills in `.agents/skills/`; see the
+[skills guide](https://developers.openai.com/codex/skills). This CLI
+does not currently install skills for the Codex target.
 
 ## Config
 
 `~/.codex/config.toml` controls model selection, approval mode, and
 shell preferences. Sample sections live in
 [../instructions/context/codex.md](../instructions/context/codex.md).
-Approval modes: `manual`, `auto-edit`, `full-auto`. Use `manual`
-in unfamiliar repos.
+For current approval policies and sandbox settings, consult the
+[Codex configuration guide](https://developers.openai.com/codex/config-basic).
+Check the effective settings before working in an unfamiliar repo.
 
 ## Per-tool tactics
 

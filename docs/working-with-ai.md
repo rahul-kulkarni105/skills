@@ -1,7 +1,7 @@
 ---
 name: working-with-ai
 description: Meta — who this repo is for, the success metric, decay, precedence, and the kill switch.
-last_reviewed: 2026-05-09
+last_reviewed: 2026-12-08
 ---
 
 # Working with AI
@@ -11,10 +11,10 @@ who it serves, or how to decide what belongs in it.
 
 ## Who this is for
 
-The **AI assistant** is the primary reader. Files are written so an
-LLM can consume them mid-task and act on them without further
-prompting. A human can skim them as a side-effect; that is not the
-optimisation target.
+The **AI assistant** is the primary reader of the guidance. Files are
+written so an LLM can consume them mid-task and act on them without
+further prompting. CLI users are also readers of the installer
+documentation.
 
 The user is a single developer who works across multiple AI tools
 (Claude Code, Copilot, Codex, Gemini CLI, Cursor, Windsurf) and
@@ -24,13 +24,14 @@ behaviour without re-prompting in every conversation.
 
 ## What this repo is
 
-Code-free, document-only. No `package.json`, no build, no tests.
-Every file is markdown that an AI tool reads on conversation start
-or on demand.
+A knowledge base of skills, prompts, and instructions, plus a Node.js
+CLI that installs selected content into projects. The CLI has runtime
+dependencies, a TypeScript build, and automated tests; see
+[`cli/README.md`](../cli/README.md) for supported commands and safety
+behavior.
 
 ## What this repo is not
 
-- Not a runtime. There is nothing to install or run.
 - Not a personal scratchpad. Personal/subjective preferences belong
   in the user's global config (`~/.claude/CLAUDE.md`,
   `~/.codex/AGENTS.md`, etc.) — not here.
@@ -89,8 +90,8 @@ explicitly so consumers know they can override without forking.
 
 Every content file carries `last_reviewed: YYYY-MM-DD` frontmatter.
 After 6 months, the AI surfaces a "may be stale" banner when it
-reads the file. There is no CI; the convention is that the AI is
-honest about staleness when it loads a file, and the user (or AI)
+reads the file. CI does not check this; the convention is that the AI
+is honest about staleness when it loads a file, and the user (or AI)
 bumps the date when content is reviewed.
 
 ## Update cadence

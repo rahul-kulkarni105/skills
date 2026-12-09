@@ -120,7 +120,7 @@
       "id": "instruction.context-and-token-discipline",
       "type": "instruction",
       "source": "instructions/context-and-token-discipline.md",
-      "sha256": "2a0e057778b0ece50c0ee047a927478d1b5f07d78b7d77cedb20bf50749e11bc",
+      "sha256": "6277f11bd8f7672a185268470b44527435ff1abd6f266a588b90c4bacf7f062c",
       "installs": {
         "claude": {
           "dest": "instructions/context-and-token-discipline.md"
@@ -145,7 +145,7 @@
       "id": "instruction.context.codex",
       "type": "instruction",
       "source": "instructions/context/codex.md",
-      "sha256": "1c3834ca086db8cb1cee43f5fc41cd33016b7718ab90ac5a6a2b9a0f6da68286",
+      "sha256": "f3dd12182d199266c9cb09bcb6aae14f6a87287327b966128838744122633744",
       "installs": {
         "codex": {
           "dest": "instructions/context/codex.md"
@@ -178,7 +178,7 @@
       "id": "instruction.context.gemini",
       "type": "instruction",
       "source": "instructions/context/gemini.md",
-      "sha256": "b2ae4d928cec64a9f6f35acb85030fd7a1c2cc3e3c12d16a97a9c386c992f366",
+      "sha256": "7d5d93e183f7714fce4db9580210b94db7fe81480b02acae36c1e0c0c7171d9e",
       "installs": {
         "gemini": {
           "dest": "instructions/context/gemini.md"
@@ -274,7 +274,7 @@
       "id": "rule.claude",
       "type": "rule",
       "source": "CLAUDE.md",
-      "sha256": "22efe938250ee47b8ca118fa47e8a1169851766994ebbf5691a4bfdc119c5817",
+      "sha256": "febbb9fc899613d53c837863cf9e4bc300ddd0c4f05581b8e9a67cbfb8e97d2d",
       "installs": {
         "claude": {
           "dest": "CLAUDE.md"
@@ -292,7 +292,7 @@
       "id": "rule.gemini",
       "type": "rule",
       "source": "GEMINI.md",
-      "sha256": "130ae5375dd4eba4b7efe1ef639b8a9945da5ec63a2111699eaab06f108b02c9",
+      "sha256": "2bcbfdb56284175defc8c6780d66378cba2693ebfb2cb931fc21c84e4dd4a226",
       "installs": {
         "gemini": {
           "dest": "GEMINI.md"

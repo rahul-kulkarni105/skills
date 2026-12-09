@@ -2,11 +2,10 @@
  * Network fetch layer for Session 3.
  *
  * Responsibilities:
- *   1. Fetch `manifest.json` for a given GitHub repo + ref.
- *   2. Fetch the source tarball and extract it into a temp directory.
- *   3. Post-fetch sha verification: every component's on-disk file is
- *      re-hashed against manifest.sha256 before any write is attempted.
- *   4. Retry logic: 3 attempts with 1s/2s/4s backoff on transient errors
+ *   1. Resolve a release ref to a commit and fetch its `manifest.json`.
+ *   2. Verify the fetched manifest bytes against their signed bundle.
+ *   3. Fetch the source tarball, extract it, and verify component hashes.
+ *   4. Retry logic: 3 retries with 1s/2s/4s backoff on transient errors
  *      (5xx, ECONNRESET, ETIMEDOUT). 4xx and integrity failures are not
  *      retried — they indicate a hard error, not a transient one.
  *
@@ -111,6 +110,9 @@ export class SignatureVerificationError extends Error {
  * Abort if the caller is using a non-default registry without `--registry-trust`.
  */
 export function assertRegistryTrust(registry: string, registryTrust: boolean): void {
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]*\/(?!\.{1,2}$)[A-Za-z0-9_.-]+$/.test(registry)) {
+    throw new Error(`Invalid registry "${registry}": expected owner/repo.`);
+  }
   if (registry !== DEFAULT_REGISTRY && !registryTrust) {
     throw new Error(
       `Registry "${registry}" is not the default. ` +
@@ -130,21 +132,27 @@ export async function fetchRelease(options: FetchOptions): Promise<FetchResult> 
   const registry = options.registry ?? DEFAULT_REGISTRY;
   assertRegistryTrust(registry, options.registryTrust ?? false);
 
-  // ── 1. Fetch manifest.json ─────────────────────────────────────────────────
-  const manifestUrl = rawGitHubUrl(registry, options.ref, "manifest.json");
-  const manifestText = await retryFetch(manifestUrl);
+  // Resolve the tag once so the manifest and archive always come from one commit.
+  const commit = options.noVerify && /^[0-9a-f]{40}$/.test(options.ref)
+    ? options.ref
+    : await resolveReleaseCommit(registry, options.ref);
+  const manifestUrl = rawGitHubUrl(registry, commit, "manifest.json");
+  const manifestBytes = await retryFetchBuffer(manifestUrl);
 
   // Write to a temp file so loadManifest can validate it.
   const manifestTmpDir = await mkdtemp(join(tmpdir(), "ai-skills-manifest-"));
   const manifestTmpPath = join(manifestTmpDir, "manifest.json");
   try {
-    await writeFile(manifestTmpPath, manifestText, "utf8");
+    await writeFile(manifestTmpPath, manifestBytes);
     const manifest = await loadManifest(manifestTmpPath);
 
     // ── 2. Cosign verification ─────────────────────────────────────────────
     let verifiedAt: string | null = null;
     if (!options.noVerify) {
-      verifiedAt = await verifyCosignSignature(registry, options.ref);
+      const bundleUrl = `https://github.com/${registry}/releases/download/${encodeURIComponent(options.ref)}/manifest.sigstore.json`;
+      const bundlePath = join(manifestTmpDir, "manifest.sigstore.json");
+      await writeFile(bundlePath, await retryFetchBuffer(bundleUrl));
+      verifiedAt = await verifyCosignSignature(registry, options.ref, manifestTmpPath, bundlePath);
     } else {
       process.stderr.write(
         "ai-skills WARNING: --no-verify passed. Signature verification skipped. " +
@@ -153,18 +161,53 @@ export async function fetchRelease(options: FetchOptions): Promise<FetchResult> 
     }
 
     // ── 3. Fetch + extract tarball ────────────────────────────────────────
-    const extractDir = await fetchAndExtract(registry, options.ref);
+    const extractDir = await fetchAndExtract(registry, commit);
 
     // ── 4. Post-fetch integrity check ─────────────────────────────────────
-    await verifyManifestIntegrity(manifest, extractDir);
+    try {
+      await verifyManifestIntegrity(manifest, extractDir);
+    } catch (err) {
+      await rm(extractDir, { recursive: true, force: true });
+      throw err;
+    }
 
     return { extractDir, manifest, verifiedAt };
   } finally {
-    await rm(manifestTmpDir, { recursive: true, force: true }).catch(() => undefined);
+    await rm(manifestTmpDir, { recursive: true, force: true });
   }
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+async function resolveReleaseCommit(registry: string, ref: string): Promise<string> {
+  let url = `https://api.github.com/repos/${registry}/git/ref/tags/${encodeURIComponent(ref)}`;
+  const visited = new Set<string>();
+
+  for (let depth = 0; depth < 16; depth++) {
+    const data: unknown = JSON.parse(await retryFetch(url));
+    const object = typeof data === "object" && data !== null && "object" in data
+      ? data.object
+      : null;
+    if (typeof object !== "object" || object === null ||
+        !("type" in object) || !("sha" in object) ||
+        typeof object.type !== "string" || typeof object.sha !== "string" ||
+        !/^[0-9a-f]{40}$/.test(object.sha)) {
+      throw new Error(`Invalid GitHub tag response for "${ref}".`);
+    }
+    if (object.type === "commit") {
+      if (/^[0-9a-f]{40}$/.test(ref) && object.sha !== ref) {
+        throw new Error(`Release tag "${ref}" does not point to the requested commit.`);
+      }
+      return object.sha;
+    }
+    if (object.type !== "tag" || visited.has(object.sha)) {
+      throw new Error(`Release tag "${ref}" does not resolve to a commit.`);
+    }
+    visited.add(object.sha);
+    url = `https://api.github.com/repos/${registry}/git/tags/${object.sha}`;
+  }
+  throw new Error(`Release tag "${ref}" exceeds the maximum tag depth.`);
+}
 
 /**
  * Build a raw.githubusercontent.com URL for a file at a specific ref.
@@ -307,8 +350,6 @@ async function verifyManifestIntegrity(
 
     const actual = canonicalSha256(buf);
     if (actual !== component.sha256) {
-      // Clean up — don't leave a corrupt extract dir around.
-      await rm(extractDir, { recursive: true, force: true }).catch(() => undefined);
       throw new IntegrityError(component.id, component.source, component.sha256, actual);
     }
   }
@@ -322,6 +363,8 @@ async function verifyManifestIntegrity(
 export async function verifyCosignSignature(
   registry: string,
   ref: string,
+  manifestPath: string,
+  bundlePath: string,
   execute: CosignExecutor = executeCosign,
 ): Promise<string> {
   // Check if cosign is available.
@@ -335,9 +378,6 @@ export async function verifyCosignSignature(
   }
 
   // Run cosign verify.
-  const sigUrl = `https://github.com/${registry}/releases/download/${ref}/manifest.sig`;
-  const manifestUrl = rawGitHubUrl(registry, ref, "manifest.json");
-
   try {
     await execute(
       "cosign",
@@ -345,11 +385,11 @@ export async function verifyCosignSignature(
         "verify-blob",
         "--certificate-oidc-issuer",
         "https://token.actions.githubusercontent.com",
-        "--certificate-identity-regexp",
-        `https://github.com/${registry}`,
-        "--signature",
-        sigUrl,
-        manifestUrl,
+        "--certificate-identity",
+        `https://github.com/${registry}/.github/workflows/sign-release.yml@refs/tags/${ref}`,
+        "--bundle",
+        bundlePath,
+        manifestPath,
       ],
       15_000,
     );

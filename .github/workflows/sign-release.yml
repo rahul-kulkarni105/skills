@@ -1,0 +1,103 @@
+name: Prepare signed manifest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    steps:
+      # Dispatch the workflow itself at the tag; an input tag would not change
+      # the OIDC workflow identity. The workflow must exist on the default branch.
+      - name: Require a GitHub tag dispatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SERVER_URL" != "https://github.com" ||
+                "$GITHUB_REF_TYPE" != "tag" ||
+                "$GITHUB_REF" != refs/tags/* ||
+                "$GITHUB_WORKFLOW_REF" != "$GITHUB_REPOSITORY/.github/workflows/sign-release.yml@$GITHUB_REF" ]]; then
+            echo "::error::Dispatch this workflow on a tag in github.com." >&2
+            exit 1
+          fi
+          git check-ref-format "$GITHUB_REF"
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # Hash committed Git blobs, not a rebuilt manifest or a mutable worktree.
+      # src/sha.ts also converts lone CR to LF, despite its narrower comment.
+      # release.tag/commit metadata is not authenticated against this tag:
+      # a manifest cannot contain the hash of the commit containing itself.
+      - name: Check committed manifest and component hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -c '
+          import hashlib, json, pathlib, re, subprocess, sys
+
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+
+          def blob(path):
+              entry = git("ls-tree", "-z", "HEAD", "--", path)
+              expected = path.encode()
+              records = [r for r in entry.split(b"\0") if r]
+              if len(records) != 1:
+                  raise ValueError(f"not a unique committed file: {path}")
+              metadata, name = records[0].split(b"\t", 1)
+              mode, kind, oid = metadata.split()
+              if name != expected or mode not in (b"100644", b"100755") or kind != b"blob":
+                  raise ValueError(f"not a regular committed file: {path}")
+              return git("cat-file", "blob", oid.decode())
+
+          manifest_bytes = blob("manifest.json")
+          if pathlib.Path("manifest.json").read_bytes() != manifest_bytes:
+              raise ValueError("checked-out manifest differs from committed bytes")
+          manifest = json.loads(manifest_bytes)
+          components = manifest["components"]
+          if not isinstance(components, list) or not components:
+              raise ValueError("manifest must contain components")
+          for component in components:
+              path, expected = component["source"], component["sha256"]
+              if not isinstance(path, str) or not re.fullmatch(r"[A-Za-z0-9_./-]+", path) or path.startswith("/") or ".." in path:
+                  raise ValueError(f"invalid component source: {path!r}")
+              if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+                  raise ValueError(f"invalid component hash: {path}")
+              data = blob(path)
+              if data.startswith(b"\xef\xbb\xbf"):
+                  data = data[3:]
+              data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+              actual = hashlib.sha256(data).hexdigest()
+              if actual != expected:
+                  raise ValueError(f"component hash mismatch: {path}")
+          print(f"Checked {len(components)} committed component hashes.")
+          '
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.4
+
+      - name: Sign and verify exact manifest bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cosign sign-blob --yes --bundle "$RUNNER_TEMP/manifest.sigstore.json" manifest.json
+          cosign verify-blob \
+            --bundle "$RUNNER_TEMP/manifest.sigstore.json" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/sign-release.yml@$GITHUB_REF" \
+            manifest.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: manifest.sigstore.json
+          path: ${{ runner.temp }}/manifest.sigstore.json
+          if-no-files-found: error

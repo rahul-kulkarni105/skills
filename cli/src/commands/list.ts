@@ -119,6 +119,7 @@ export async function runList(options: ListOptions): Promise<ListResult> {
       const result = await fetchRelease({
         registry,
         ref: validatedRef.ref,
+        ...(options.registryTrust !== undefined ? { registryTrust: options.registryTrust } : {}),
         ...(options.noVerify !== undefined ? { noVerify: options.noVerify } : {}),
       });
       extractDir = result.extractDir;

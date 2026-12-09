@@ -97,6 +97,7 @@ export async function runAdd(options: AddOptions): Promise<void> {
       const result = await fetchRelease({
         registry,
         ref: validatedRef.ref,
+        ...(options.registryTrust !== undefined ? { registryTrust: options.registryTrust } : {}),
         ...(options.noVerify !== undefined ? { noVerify: options.noVerify } : {}),
       });
       extractDir = result.extractDir;

@@ -1,15 +1,16 @@
 # Security policy
 
-This repository is **documentation only**. It contains no executable
-application code, no dependencies, no build artifacts, and ships no
-runtime. The single shell script under [bootstrap/](../bootstrap/) is a
-local file-copy helper that runs only when a user explicitly invokes
-it.
+This repository contains documentation and an executable installer in
+[cli/](../cli/). The CLI is a Node.js/TypeScript application (Node.js
+18 or newer) with runtime dependencies, tests, and build output. The
+shell script under [bootstrap/](../bootstrap/) is a local file-copy
+helper that runs only when a user explicitly invokes it.
 
 That said, the content here shapes how AI coding assistants behave in
 consumers' projects. Bad guidance can cause real harm — leaked
-secrets, destructive commands, insecure defaults. Treat content
-issues with the same seriousness as code vulnerabilities.
+secrets, destructive commands, insecure defaults. The installer can
+also write or remove files in a project. Treat content issues with the
+same seriousness as code vulnerabilities.
 
 ## What counts as a security issue here
 
@@ -18,8 +19,11 @@ issues with the same seriousness as code vulnerabilities.
 - Prompts or skills that encourage destructive shell operations
   (`rm -rf`, force-pushes, credential dumping) without guardrails.
 - Examples that hard-code credentials, tokens, or private endpoints.
-- Bootstrap script behaviour that writes outside the target directory,
-  follows symlinks unsafely, or executes downloaded content.
+- CLI or bootstrap behaviour that writes outside the intended install
+  root, follows symlinks unsafely, or executes downloaded content.
+- Failures in CLI install/remove safety checks, lockfile verification,
+  release-signature verification, or telemetry privacy.
+- Dependency or release-supply-chain risks in the installer.
 - Supply-chain risks introduced via the sync strategies documented in
   [docs/sync-strategies.md](../docs/sync-strategies.md).
 
@@ -52,8 +56,9 @@ No bug bounty. No formal SLA.
 
 ## Scope
 
-In scope: every file in this repo, including the bootstrap script and
-documentation under [docs/](../docs/), [instructions/](../instructions/),
+In scope: every file in this repo, including the CLI, its dependencies
+and release artifacts, the bootstrap script, and documentation under
+[docs/](../docs/), [instructions/](../instructions/),
 [skills/](../skills/), [prompts/](../prompts/), and [stacks/](../stacks/).
 
 Out of scope: vulnerabilities in third-party tools this repo

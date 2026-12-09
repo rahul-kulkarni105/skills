@@ -66,9 +66,8 @@ self-audit. Tool-specific tactics live in [context/](context/).
 
 ## Compaction & context resets
 
-18. When context fills, prefer compaction (Claude `/compact`, Gemini
-    `/memory refresh`, etc.) over starting over. Save key state to a
-    plan or memory file first.
+18. When context fills, prefer the host's compaction feature over
+    starting over. Save key state to a plan or memory file first.
 19. Before compaction, write down: the current goal, the current
     blocker, the next 2 actions.
 

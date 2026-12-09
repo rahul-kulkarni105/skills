@@ -1,7 +1,7 @@
 ---
 name: contributing
 description: Workflow for adding, changing, or pruning files in this repo.
-last_reviewed: 2026-11-07
+last_reviewed: 2026-12-08
 ---
 
 # Contributing
@@ -107,12 +107,46 @@ full test suite. Existing files that predate the Prettier baseline are skipped
 until they are formatted once; new and already-formatted files cannot regress.
 Run the same checks manually with `npm run precommit` from `cli/`.
 
+## Continuous integration
+
+For each push and pull request, CI runs the following from `cli/` on
+Node 18, 20, 22, 24, and 26 (the package declares Node >=18):
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npx --no-install prettier --check \
+  bin/ai-skills.js biome.json package-lock.json package.json \
+  prettier.config.mjs scripts/check-staged-format.mjs \
+  src/commands/doctor.ts src/manifest.ts src/sha.ts src/version.ts \
+  test/correctness-fixes.test.ts test/precommit-format.test.ts tsconfig.json
+npm test
+npm run build
+```
+
+The explicit Prettier list covers selected already-formatted tracked CLI
+files, regardless of staging or changed files. Other files (including new
+files) are not covered by this CI baseline; expand the list when they are
+formatted. The hook's `format:check` separately checks staged CLI files
+against their existing baseline.
+
 ## Release Checklist
 
 - Run the CLI typecheck and test suite.
 - Run `npm pack --dry-run` from `cli/` before publishing.
 - Verify [telemetry.md](telemetry.md) and the README privacy section match
   the event names and property allowlist in `cli/src/telemetry.ts`.
+- Before trusting signed releases, protect release tags and review access to
+  `.github/workflows/sign-release.yml`. These protections have not been verified.
+- With separate approval to push a release tag, manually dispatch
+  **Prepare signed manifest** on that tag in GitHub Actions. It signs the
+  committed manifest using GitHub's short-lived identity and produces a
+  `manifest.sigstore.json` Actions artifact; it does not create a release.
+- With separate approval to publish, attach that exact bundle as
+  `manifest.sigstore.json` to the corresponding GitHub release. Test a
+  verified install using the [signed-release smoke test](../cli/README.md#signed-release-smoke-test)
+  before considering the release verified. npm publication is a separate action.
 
 ## See also
 
